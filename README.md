@@ -14,7 +14,22 @@ node cli.js estimate --words 10
 
 Open `runs/demo/index.html` locally. The first scripted eight-player match plays automatically. Select any row to inspect that player’s guesses or use the history button to see everyone. Click a guess to jump to it. The answer stays hidden until the end unless you reveal it. The viewer also imports older two-player replay JSON files. The root `viewer.html` is a build template.
 
-## Run a benchmark
+## Try the anonymous APIs
+
+The optional party roster in `anonymous.js` uses six OVHcloud vision models and two Kilo free models. It sends no credentials and never falls back to OpenRouter. Prompts, images and guesses are sent to external providers. Use public test data only.
+
+```sh
+node anonymous.js
+node pilot.js
+node cli.js estimate --anonymous --words 100
+node cli.js run --anonymous --words 1 --out runs/first-word
+```
+
+The first command checks each endpoint with a synthetic image. The second plays one match in a fresh `runs/pilot-match` folder and writes a replay. The fourth plays a full eight-drawer rotation. Only the estimate is offline. Two manual GitHub Actions run the image and single-match checks independently. The single-match workflow stores a public replay artifact for seven days.
+
+For 100 words at two-second guessing intervals, if every guesser plays 20 seconds, the 800 matches need 57,600 requests. Both Kilo models share [200 requests per hour per IP](https://kilo.ai/docs/gateway/authentication). The six OVHcloud models each have [two requests per minute per IP](https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities). The quota estimate is 72 hours for Kilo and 60 for each OVHcloud model, running concurrently. Expect longer with latency, staggered solves, repairs and provider outages. Quotas apply across processes on the same IP. Use one runner, which shares a limiter across its workers. A restart loses the in-memory request history. Respect any outstanding cooldowns.
+
+## Run an OpenRouter benchmark
 
 Set `OPENROUTER_API_KEY` in your environment. Keep it out of source control. Check the [model catalog](https://openrouter.ai/models) first, since model IDs and availability change.
 
@@ -33,7 +48,7 @@ Only `run` sends paid completion requests. The pilot runs eight games of basketb
 ### Settings
 
 - `--models models.json` points to a JSON object mapping vision model IDs to [input, output] USD per million tokens. The bundled values are examples for offline estimation. Live estimation and runs check image input, text output and prices against OpenRouter.
-- `--bank words.json` takes rows of [target, category, ...accepted aliases]. `--words N` takes the first N rows, default 1. The included 50 prompts cycle through five categories. Use a private held-out bank for serious comparisons.
+- `--bank words.json` takes rows of [target, category, ...accepted aliases]. `--words N` takes the first N rows, default 1. The included 100 prompts cycle through five categories. Use a private held-out bank for serious comparisons.
 - `--interval 2` gives each guesser a slot every two simulated seconds. Use a positive integer divisor of 60. Model latency never advances the clock.
 - `--mode party` (default) rotates the drawer once per word. Every active guesser gets the same new frame simultaneously, plus only their own earlier guesses. Replies are applied together. A solver stops receiving calls. Equal solve times earn equal scores. The round ends when everyone solves or 60 simulated seconds elapse. At 10-second intervals the drawer can revise the queue based on the current canvas and anonymous wrong guesses since its last turn. No pass or correct answer is forwarded. If a request fails, the incomplete round is excluded from rankings.
 - `--size 224` (party default) downsamples a single frame using area averaging and shares its PNG across the group. Choose `--size 512` to send the full canvas. Drawer updates and replay geometry always retain the full 512 × 512 resolution.

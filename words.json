@@ -16,5 +16,15 @@
   ["pizza","easy"],["helicopter","medium"],["drought","hard"],["justice","abstract"],["fish out of water","phrase","a fish out of water"],
   ["cactus","easy"],["fire extinguisher","medium"],["recycling","hard","recycle"],["confusion","abstract","confused"],["money doesn't grow on trees","phrase","money does not grow on trees"],
   ["snowman","easy"],["chandelier","medium"],["jet lag","hard","jetlag"],["ambition","abstract"],["needle in a haystack","phrase","a needle in a haystack"],
-  ["key","easy"],["suitcase","medium"],["time travel","hard","time traveling"],["luck","abstract","lucky"],["under the weather","phrase"]
+  ["key","easy"],["suitcase","medium"],["time travel","hard","time traveling"],["luck","abstract","lucky"],["under the weather","phrase"],
+  ["banana","easy"],["parachute","medium"],["avalanche","hard"],["trust","abstract"],["hit the nail on the head","phrase","hitting the nail on the head"],
+  ["sailboat","easy","sail boat"],["hourglass","medium"],["hitchhiking","hard","hitchhiker","hitchhike"],["pride","abstract","proud"],["when pigs fly","phrase","pigs might fly"],
+  ["balloon","easy"],["wheelbarrow","medium"],["volcanic eruption","hard","erupting volcano"],["fear","abstract","afraid","scared"],["on thin ice","phrase","skating on thin ice"],
+  ["butterfly","easy"],["sewing machine","medium"],["photobomb","hard","photobombing"],["curiosity","abstract","curious"],["head in the clouds","phrase"],
+  ["rainbow","easy"],["stethoscope","medium"],["migration","hard","migrating"],["anger","abstract","angry"],["burning the midnight oil","phrase","burn the midnight oil"],
+  ["pencil","easy"],["typewriter","medium"],["bank robbery","hard","robbing a bank"],["honesty","abstract","honest"],["a drop in the ocean","phrase","drop in the ocean"],
+  ["tree","easy"],["hot air balloon","medium"],["tug of war","hard"],["courage","abstract","bravery"],["the last straw","phrase","last straw"],
+  ["spider","easy"],["ferris wheel","medium"],["sleepwalking","hard","sleepwalker"],["friendship","abstract"],["cost an arm and a leg","phrase","costs an arm and a leg","an arm and a leg"],
+  ["carrot","easy"],["roller coaster","medium","rollercoaster"],["mirage","hard"],["peace","abstract"],["butterflies in my stomach","phrase","butterflies in the stomach"],
+  ["crown","easy"],["washing machine","medium"],["camouflage","hard"],["regret","abstract"],["let the cat out of the bag","phrase","letting the cat out of the bag"]
 ]
