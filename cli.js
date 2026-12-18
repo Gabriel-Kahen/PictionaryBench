@@ -1,0 +1,110 @@
+#!/usr/bin/env node
+'use strict';
+const fs=require('node:fs'), path=require('node:path');
+const {parseArgs}=require('node:util');
+const {schedule,play,sharedDrawing,standings}=require('./game');
+const {compare}=require('./estimate');
+const {catalog,openRouter}=require('./router');
+const read=file=>fs.readFileSync(file,'utf8');
+const json=file=>JSON.parse(read(file));
+const local=file=>path.join(__dirname,file);
+function save(file,value){
+  fs.writeFileSync(file+'.tmp',typeof value==='string'?value:JSON.stringify(value,null,2)+'\n');
+  fs.renameSync(file+'.tmp',file);
+}
+function report(folder,results){
+  const rankings=standings(results);
+  save(path.join(folder,'leaderboard.json'),rankings);
+  const template=read(local('viewer.html'));
+  const data=JSON.stringify(results).replaceAll('<','\\u003c');
+  save(path.join(folder,'index.html'),template.replace('/*ENGINE*/',()=>read(local('engine.js'))).replace('/*DATA*/',()=>data));
+  console.table(rankings);
+  console.log('Replay viewer:',path.resolve(folder,'index.html'));
+}
+function existing(folder){
+  return fs.readdirSync(folder).sort().filter(f=>f.endsWith('.replay.json')).map(f=>json(path.join(folder,f)));
+}
+function integer(v,max){
+  const n=Number(v);
+  if(!Number.isInteger(n)||n<1||n>max) throw Error('Expected integer 1..'+max+', got '+v);
+  return n;
+}
+async function main(){
+  const {values:o,positionals:[cmd]}=parseArgs({allowPositionals:true,options:{
+    ...Object.fromEntries(['words','bank','models','mode','out','interval','budget','jobs'].map(k=>[k,{type:'string'}])),
+    live:{type:'boolean'}
+  }});
+  if(!['run','estimate','demo','report'].includes(cmd)){
+    console.log('node cli.js demo | estimate [--live] | run --budget USD | report --out DIRECTORY\nOptions: --mode interactive|shared --words 1 --interval 2 --jobs 1 --out DIR --models FILE --bank FILE');
+    return;
+  }
+  const folder=o.out??('runs/'+(cmd==='demo'?'demo':'bench'));
+  const file=name=>path.join(folder,name);
+  if(cmd==='report') return report(folder,existing(folder));
+  if(cmd==='demo'){
+    const results=await require('./demo')();
+    fs.mkdirSync(folder,{recursive:true});
+    if(fs.existsSync(file('run.json'))) throw Error('Use a separate demo folder');
+    for(const r of results) save(file(r.id+'.replay.json'),r);
+    return report(folder,results);
+  }
+  const prices=json(o.models??local('models.json')),models=Object.keys(prices);
+  if(models.length<2||Object.values(prices).some(p=>!Array.isArray(p)||p.length!==2||p.some(v=>!Number.isFinite(v)||v<0))) throw Error('Provide 2+ model IDs with price pairs');
+  const bank=json(o.bank??local('words.json'));
+  const words=bank.slice(0,integer(o.words??1,bank.length));
+  if(!words.length||words.some(row=>!Array.isArray(row)||row.length<2||row.some(v=>typeof v!=='string'||!v.trim()))) throw Error('Invalid word bank');
+  const interval=integer(o.interval??2,60),mode=o.mode??'interactive',jobs=integer(o.jobs??1,32);
+  if(60%interval||!['interactive','shared'].includes(mode)) throw Error('Interval must divide 60. Mode must be interactive or shared.');
+  if(cmd==='estimate') return compare(o.live?await catalog(models):prices,words.length,interval);
+  const budget=Number(o.budget);
+  if(!Number.isFinite(budget)||budget<=0) throw Error('Set --budget to a positive USD stopping threshold');
+  if(!process.env.OPENROUTER_API_KEY) throw Error('Set OPENROUTER_API_KEY in your environment.');
+  const rates=await catalog(models);
+  compare(rates,words.length,interval);
+  const config={version:1,models,words,interval,mode};
+  fs.mkdirSync(folder,{recursive:true});
+  if(fs.existsSync(file('run.json'))){
+    if(JSON.stringify(config)!==JSON.stringify(json(file('run.json')))) throw Error('Different run settings. Choose a new --out.');
+  }else{
+    if(fs.readdirSync(folder).length) throw Error('Choose an empty --out');
+    save(file('run.json'),config);
+    save(file('prices.json'),rates);
+  }
+  const log=file('usage.jsonl');
+  const history=fs.existsSync(log)?read(log).trim().split('\n').filter(Boolean).map(line=>JSON.parse(line)):[];
+  if(history.some(r=>!Number.isFinite(r.cost))) throw Error('Unknown prior cost. Check OpenRouter before starting a new run.');
+  const ledger={spent:history.reduce((s,r)=>s+r.cost,0)};
+  const ask=openRouter(process.env.OPENROUTER_API_KEY,ledger,budget,rec=>fs.appendFileSync(log,JSON.stringify(rec)+'\n'));
+  const groups=schedule(models,words,mode);
+  let cursor=0;
+  const stop=()=>{ledger.stop='Interrupted';};
+  process.once('SIGINT',stop);
+  async function worker(){
+    while(cursor<groups.length&&!ledger.stop){
+      const group=groups[cursor++];
+      let shared=null;
+      for(const game of group.games){
+        if(ledger.stop) return;
+        const dest=file(game.id+'.replay.json');
+        if(fs.existsSync(dest)&&json(dest).status!=='error') continue;
+        if(mode==='shared'&&!shared){
+          const cache=file(group.id+'.drawing.json');
+          if(fs.existsSync(cache)) shared=json(cache);
+          else{
+            try{shared=await sharedDrawing(group,ask);save(cache,shared);}
+            catch(e){ledger.stop=e.message;return;}
+          }
+        }
+        const r=await play(game,ask,{interval,shared,checkpoint:state=>save(dest,state)});
+        console.log(r.id,r.status,r.score,'spent $'+ledger.spent.toFixed(4));
+        if(r.status==='error') {ledger.stop=r.error;return;}
+      }
+    }
+  }
+  await Promise.all(Array.from({length:jobs},worker));
+  process.off('SIGINT',stop);
+  report(folder,existing(folder));
+  if(ledger.stop) throw Error(ledger.stop+'. Finished games saved. Rerun to resume.');
+}
+if(require.main===module) main().catch(err=>{console.error(err.message);process.exitCode=1;});
+module.exports={report};

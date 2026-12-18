@@ -1,0 +1,20 @@
+[
+  ["basketball","easy","basket ball"],
+  ["lighthouse","medium","light house"],
+  ["graduation","hard","graduating"],
+  ["jealousy","abstract","jealous"],
+  ["break the ice","phrase","breaking the ice"],
+  ["elephant","easy"],
+  ["microwave","medium","microwave oven"],
+  ["earthquake","hard"],
+  ["nostalgia","abstract","nostalgic"],
+  ["running out of time","phrase","run out of time"],
+  ["apple","easy"],["telescope","medium"],["bankruptcy","hard","bankrupt"],["freedom","abstract"],["piece of cake","phrase","a piece of cake"],
+  ["bicycle","easy","bike"],["windmill","medium"],["traffic jam","hard","traffic congestion"],["patience","abstract"],["raining cats and dogs","phrase","it's raining cats and dogs"],
+  ["guitar","easy"],["skateboard","medium"],["eclipse","hard","solar eclipse"],["loneliness","abstract","lonely"],["spill the beans","phrase","spilling the beans"],
+  ["umbrella","easy"],["submarine","medium"],["referee","hard"],["greed","abstract","greedy"],["walking on eggshells","phrase","walk on eggshells"],
+  ["pizza","easy"],["helicopter","medium"],["drought","hard"],["justice","abstract"],["fish out of water","phrase","a fish out of water"],
+  ["cactus","easy"],["fire extinguisher","medium"],["recycling","hard","recycle"],["confusion","abstract","confused"],["money doesn't grow on trees","phrase","money does not grow on trees"],
+  ["snowman","easy"],["chandelier","medium"],["jet lag","hard","jetlag"],["ambition","abstract"],["needle in a haystack","phrase","a needle in a haystack"],
+  ["key","easy"],["suitcase","medium"],["time travel","hard","time traveling"],["luck","abstract","lucky"],["under the weather","phrase"]
+]

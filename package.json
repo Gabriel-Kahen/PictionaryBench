@@ -1,0 +1,5 @@
+{
+  "name": "pictionarybench", "private": true, "version": "1.0.0",
+  "engines": {"node": ">=22.2.0"},
+  "scripts": {"test":"node --test", "demo":"node cli.js demo", "estimate":"node cli.js estimate"}
+}

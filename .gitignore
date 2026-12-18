@@ -1,0 +1,8 @@
+.env
+.env.*
+runs/
+node_modules/
+.DS_Store
+*.tmp
+*.replay.json
+usage.jsonl
