@@ -60,3 +60,39 @@ Each guesser gets `100 × (1 − solveTime / 60)`. A solve at the final second c
 Eight models and ten words give 80 party games. If all seven guessers remain active for 20 seconds in each, that is 160 drawer calls and 5,600 guesses. With the example frontier prices and 224px images the projected cost is $7.59. It would be $22.17 at 60 seconds. Both figures assume minimal reasoning and can be exceeded.
 
 The estimator uses 500 input / 650 output tokens per initial plan and 1,300 / 300 per party revision. Guess estimates use 200 / 12 tokens at 224px or 600 / 12 at 512px. Real image billing depends on the provider. Estimates exclude retries, separate image charges, credit purchase fees, caching and extra reasoning. Run a pilot to calibrate. The adapter requests reasoning off where supported.
+
+## Reusing a match in a new UI or video
+
+Keep the original `*.replay.json` for each match. The JSON is the recording. The HTML and any video are replaceable views. Back up the run directory separately since Git ignores generated replays. Save the code revision alongside a dataset if you need to reproduce exact pixels later.
+
+`replay.js` is a playback library for Node and browsers. It reads version 1 pair games and version 2 multiplayer games. The only dependency is `engine.js`. Browser users can load both scripts in that order and use `PictionaryReplay`. No API key, network access, DOM, browser clock or model responses are needed.
+
+```js
+const Replay = require('./replay')
+const record = require('./runs/demo/demo-1.replay.json')
+const timeline = Replay.create(record)
+
+timeline.seek(8)
+timeline.advance(0.5)
+console.log(timeline.current.players.map(p => p.lastGuess))
+
+// Random access leaves the playhead at 8.5 seconds.
+const state = timeline.at(16.25)
+const pixels = Replay.rgba(state) // 512 × 512 RGBA, drawing only
+console.log(state.drawer, state.score, state.solvedCount, state.canvas.pen)
+```
+
+- All times are simulated seconds. `at` and `seek` clamp to the recorded duration. Negative advances rewind. Returned states are immutable.
+- `state.canvas.strokes` contains visible geometry clipped to that instant, including partial strokes. Each event has a tool, points, color, width, start and end. Bucket fills apply on completion. Use `state.canvas.pen` for the current tool and tip position, or null when idle. A new renderer can use the geometry directly or composite the reference pixels.
+- `state.players` contains each model, its guess history through that instant, last guess, status, solve time and score. Same-time guesses arrive together. `state.score` is the drawer's running score. The target and correct guess text are hidden until the end by default. Pass `{reveal:true}` or `{reveal:false}` to override this per call. Anyone holding the original recording can read the answer.
+- `timeline.frames({fps:30,hold:1})` yields `{index,pts,state}` in order, without moving the playhead. Video time `pts` advances by one frame while game time freezes during the final hold. At least one end frame is always emitted, including with `hold:0`.
+
+For a custom compositor, stream JSON Lines at your chosen frame rate. Each line is a complete frame state, so these exports can be much larger than the source recording. To check the drawing alone, pipe the RGBA frames into FFmpeg. Both examples add a one-second hold.
+
+```sh
+node render.js runs/demo/demo-1.replay.json 30 jsonl > runs/demo/frames.jsonl
+
+node render.js runs/demo/demo-1.replay.json 30 rgba | \
+  ffmpeg -f rawvideo -pix_fmt rgba -video_size 512x512 -framerate 30 -i - \
+  -c:v libx264 -pix_fmt yuv420p runs/demo/drawing.mp4
+```

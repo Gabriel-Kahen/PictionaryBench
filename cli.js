@@ -18,7 +18,7 @@ function report(folder,results){
   save(path.join(folder,'leaderboard.json'),rankings);
   const template=read(local('viewer.html'));
   const data=JSON.stringify(results).replaceAll('<','\\u003c');
-  save(path.join(folder,'index.html'),template.replace('/*ENGINE*/',()=>read(local('engine.js'))).replace('/*DATA*/',()=>data));
+  save(path.join(folder,'index.html'),template.replace('/*ENGINE*/',()=>read(local('engine.js'))).replace('/*REPLAY*/',()=>read(local('replay.js'))).replace('/*DATA*/',()=>data));
   console.table(rankings);
   console.log('Replay viewer:',path.resolve(folder,'index.html'));
 }

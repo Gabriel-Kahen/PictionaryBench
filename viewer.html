@@ -199,6 +199,7 @@ aside{border:0;height:auto}
 </dialog>
 <script>
 /*ENGINE*/
+/*REPLAY*/
 </script>
 <script>
 'use strict'
@@ -208,42 +209,7 @@ const ctx = document.querySelector('canvas').getContext('2d')
 const clock = t => String(Math.floor(t / 60)).padStart(2,'0') + ':' + String(Math.floor(t % 60)).padStart(2,'0')
 let matches, match, index, time, lastFrame, animation = 0, override = null
 const text = (id,value) => { $(id).textContent = value }
-const numeric = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi
-const short = x => typeof x==='string' && x.length<=512
-function roster(m) {
-  if (m.version===2) return m.players
-  return [{model:m.guesser,guesses:m.guesses,score:m.score,solvedAt:m.guesses.find(g=>g.correct)?.time??null}]
-}
-function valid(m) {
-  if (!m || ![1,2].includes(m.version) || !numeric(m.duration,0,600) || !numeric(m.limit,1,600)
-      || ![m.drawer,m.target,m.category].every(short)
-      || !['error','timeout','solved'].includes(m.status)
-      || !(m.score==null || numeric(m.score,0,100)) || !(m.cost==null || numeric(m.cost,0,1e6))
-      || !Array.isArray(m.events) || m.events.length>6000) return false
-  const list=m.version===2?m.players:[{model:m.guesser,guesses:m.guesses}]
-  if (!Array.isArray(list) || list.length<1 || list.length>128 || !list.every(p=>
-      p && short(p.model) && (p.score==null || numeric(p.score,0,100))
-      && (p.solvedAt==null || numeric(p.solvedAt,0,m.duration))
-      && Array.isArray(p.guesses) && p.guesses.length<=600
-      && p.guesses.every(g=>g && numeric(g.time,0,m.duration) && short(g.text) && typeof g.correct==='boolean'))) return false
-  let distance=0, end=0
-  for (const e of m.events) {
-    if (!e || !numeric(e.start,end,600) || !numeric(e.end,e.start,600) ||
-        !numeric(e.width,1,32) || !Object.values(Ink.palette).includes(e.color) ||
-        !['line','pen','curve','rect','ellipse','polygon','erase','fill'].includes(e.tool) ||
-        !Array.isArray(e.points) || e.points.length<1 || e.points.length>200) return false
-    end=e.end
-    let prev
-    for (const p of e.points) {
-      if (!Array.isArray(p) || p.length!==2 || !p.every(v=>numeric(v,0,512))) return false
-      if (prev) distance+=Math.hypot(p[0]-prev[0],p[1]-prev[1])
-      prev=p
-    }
-    if (e.tool==='fill') distance+=60
-    if (distance>m.limit*120+1) return false
-  }
-  return true
-}
+let replay, state
 let players, rows, lastStamp, lastPaint, lastDone
 const colors=['#fee1bb','#dcd8fc','#cce9fa','#ffdad5','#faecad','#e6deca','#c2f0e3']
 const shown=()=>override??(time>=match.duration)
@@ -255,16 +221,17 @@ function setupRow(player,i) {
   const avatar=el.querySelector('.avatar'), model=el.querySelector('.model')
   avatar.style.background=colors[i%colors.length]
   model.textContent=player.model
-  el.onclick=()=>showHistory(player)
+  el.onclick=()=>showHistory(i)
   $('rows').append(el)
   return {el,avatar,guess:el.querySelector('.guess'),points:el.querySelector('.points')}
 }
-function showHistory(only) {
+function showHistory(i) {
+  const only=state.players[i]
   pause()
   text('who',only?only.model:'All guesses')
   const log=$('log')
   log.replaceChildren()
-  const entries=(only?[only]:players).flatMap(p=>p.guesses.filter(g=>g.time<=time).map(g=>({g,p})))
+  const entries=(only?[only]:state.players).flatMap(p=>p.guesses.map(g=>({g,p})))
   entries.sort((a,b)=>b.g.time-a.g.time)
   $('empty').hidden=entries.length>0
   for (const {g,p} of entries) {
@@ -290,18 +257,17 @@ $('history').onclick=()=>showHistory()
 $('close').onclick=()=>$('details').close()
 function scoreboard() {
   const done=time>=match.duration, reveal=shown()
-  const current=players.map(p=>p.guesses.findLast(g=>g.time<=time))
+  const current=state.players.map(p=>p.lastGuess)
   const stamp=[done,reveal,...current.map(g=>g?.time)].join('/')
   if (stamp===lastStamp) return
   lastStamp=stamp
-  text('answer',reveal?match.target:'Reveal')
-  $('answer').title=reveal?match.target:''
+  text('answer',reveal?state.target:'Reveal')
+  $('answer').title=reveal?state.target:''
   $('toggle').setAttribute('aria-label',reveal?'Hide target word':'Reveal target word')
   $('toggle').setAttribute('aria-pressed',String(reveal))
-  let solved=0, sum=0
-  players.forEach((p,i)=>{
+  state.players.forEach((p,i)=>{
     const row=rows[i], g=current[i]
-    const hit=p.solvedAt!=null && p.solvedAt<=time
+    const hit=p.solvedAt!=null
     const idle=!g || g.pass
     row.el.className=hit?'entry solved':'entry'
     row.avatar.textContent=hit?'✓':String(i+1).padStart(2,'0')
@@ -309,38 +275,35 @@ function scoreboard() {
     row.guess.textContent=hit?'Solved at '+clock(p.solvedAt):!g?'Waiting…':g.pass?'Pass':g.text
     row.el.title=p.model+' · '+row.guess.textContent+' · View guesses'
     row.points.textContent=hit?points(p.score)+' pts':done?'0 pts':''
-    if (hit) { solved++; sum+=p.score??0 }
   })
-  text('count',solved+' / '+players.length+' solved')
-  text('score',match.status==='error'&&done?'—':points(done?match.score:sum/players.length)+' / 100')
+  text('count',state.solvedCount+' / '+players.length+' solved')
+  text('score',match.status==='error'&&done?'—':points(state.score)+' / 100')
   text('cost',!done||match.cost==null?'—':'$'+match.cost.toFixed(4))
   const outcome={solved:'Solved',timeout:'Time expired',error:'Match error'}
   text('status',(match.demo?'Scripted demo':'Recorded match')+' · '+(done?outcome[match.status]:match.limit+'s limit'))
 }
 function paint() {
-  const latest=match.events.findLast(e=>e.start<=time)
-  const active=latest && latest.end>time
-  const moving=active && latest.tool!=='fill'
-  // During idle time and pending flood fills the last rendered image is unchanged.
-  const stamp=moving?time:active?-latest.end:latest?.end??0
+  const {pen,strokes}=state.canvas
+  const stamp=pen ? time : strokes.at(-1)?.end??0
   if (stamp===lastPaint) return
   lastPaint=stamp
-  ctx.putImageData(new ImageData(Ink.render(match.events,time),512,512),0,0)
-  $('tool').hidden=!active
-  if (active) $('tool').lastElementChild.textContent=latest.tool
+  ctx.putImageData(new ImageData(PictionaryReplay.rgba(state),512,512),0,0)
+  $('tool').hidden=!pen
+  if (pen) $('tool').lastElementChild.textContent=pen.tool
   const cursor=$('cursor')
-  const point=moving && Ink.truncate([latest],time)[0]?.points.at(-1)
+  const point=pen?.tool!=='fill' && pen?.position
   cursor.hidden=!point
   if (point) {
     cursor.style.left=point[0]/5.12+'%'
     cursor.style.top=point[1]/5.12+'%'
-    cursor.style.background=latest.color
+    cursor.style.background=pen.color
   }
 }
 function seek(seconds) {
-  time=Math.max(0,Math.min(match.duration,seconds))
+  state=replay.seek(seconds,{reveal:override})
+  time=state.time
   const done=time>=match.duration
-  if (done!==lastDone) override=null
+  if (done!==lastDone && override!=null) { override=null; state=replay.seek(time) }
   lastDone=done
   $('scrub').value=time
   $('scrub').style.setProperty('--pos', (match.duration ? 100*time/match.duration : 0)+'%')
@@ -380,7 +343,8 @@ function choose(i) {
   text('index',(i+1)+' / '+matches.length)
   $('picker').selectedIndex=i
   text('drawer',match.drawer)
-  players=roster(match)
+  replay=PictionaryReplay.create(match)
+  players=replay.current.players
   $('rows').replaceChildren()
   $('rows').scrollTop=0
   rows=players.map(setupRow)
@@ -411,14 +375,14 @@ $('files').onchange=async()=>{
     bytes+=file.size
     try {
       const m=JSON.parse(await file.text())
-      if (valid(m)) data.push(m)
+      if (PictionaryReplay.valid(m)) data.push(m)
     } catch { /* Skip unreadable files without losing the rest of a batch. */ }
   }
   $('notice').hidden=files.length===data.length
   text('notice','Skipped '+(files.length-data.length)+' invalid or oversized file(s). Open individual match JSON files, up to 4 MB each and 64 MB total.')
   if (data.length) load(data)
 }
-$('toggle').onclick=()=>{override=!shown();scoreboard()}
+$('toggle').onclick=()=>{override=!shown();seek(time)}
 $('picker').onchange=()=>choose($('picker').selectedIndex)
 $('prev').onclick=()=>choose(index-1)
 $('next').onclick=()=>choose(index+1)
