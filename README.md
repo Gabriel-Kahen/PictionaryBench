@@ -25,6 +25,8 @@ node cli.js estimate --anonymous --words 100
 node cli.js run --anonymous --words 1 --out runs/first-word
 ```
 
+A generation cut off at its token limit is marked `truncated` in the replay call log. It consumes a guess as a pass or triggers the normal invalid-plan handling for a drawer. Provider failures still stop the run.
+
 The first command checks each endpoint with a synthetic image. The second plays one match in a fresh `runs/pilot-match` folder and writes a replay. The fourth plays a full eight-drawer rotation. Only the estimate is offline. Two manual GitHub Actions run the image and single-match checks independently. The single-match workflow stores a public replay artifact for seven days.
 
 For 100 words at two-second guessing intervals, if every guesser plays 20 seconds, the 800 matches need 57,600 requests. Both Kilo models share [200 requests per hour per IP](https://kilo.ai/docs/gateway/authentication). The six OVHcloud models each have [two requests per minute per IP](https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities). The quota estimate is 72 hours for Kilo and 60 for each OVHcloud model, running concurrently. Expect longer with latency, staggered solves, repairs and provider outages. Quotas apply across processes on the same IP. Use one runner, which shares a limiter across its workers. A restart loses the in-memory request history. Respect any outstanding cooldowns.

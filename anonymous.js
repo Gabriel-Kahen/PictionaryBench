@@ -41,7 +41,10 @@ function anonymous({log=()=>{},reserve=limiter(),stopped=()=>false,retries=2}={}
       if(!urls.has(pixels)) urls.set(pixels,'data:image/png;base64,'+png(pixels).toString('base64'));
       content.push({type:'image_url',image_url:{url:urls.get(pixels)}});
     }
-    const body=JSON.stringify({model,messages:[{role:'user',content}],max_tokens:role==='draw'?4096:1024,stream:false});
+    const payload={model,messages:[{role:'user',content}],max_tokens:role==='draw'?4096:1024,stream:false};
+    // Qwen's chat template can spend the whole turn in hidden reasoning.
+    let direct=model.startsWith('Qwen3.');
+    const body=()=>JSON.stringify(direct?{...payload,chat_template_kwargs:{enable_thinking:false}}:payload);
     for(let attempt=0;;attempt++){
       if(stopped()) throw Error('Stopped');
       await reserve(model);
@@ -49,9 +52,13 @@ function anonymous({log=()=>{},reserve=limiter(),stopped=()=>false,retries=2}={}
       let res;
       try {
         res=await fetch(name==='Kilo'?kilo:ovh,{method:'POST',headers:{'Content-Type':'application/json'},
-          redirect:'error',body,signal:AbortSignal.timeout(120000)});
+          redirect:'error',body:body(),signal:AbortSignal.timeout(120000)});
       }catch(err){throw Error(name+' '+(err.cause?.code||err.name));}
       if(!res.ok){
+        if(direct && [400,422].includes(res.status) && attempt<retries){
+          direct=false;
+          continue;
+        }
         if(attempt<retries && [429,502,503,504].includes(res.status)){
           const delay=Number(res.headers.get('retry-after'))||60;
           await sleep(Math.max(delay,2)*1000);
@@ -61,9 +68,14 @@ function anonymous({log=()=>{},reserve=limiter(),stopped=()=>false,retries=2}={}
       }
       const data=await res.json();
       if(data.usage?.cost>0) throw Error('Unexpected reported cost, stopping');
-      const text=data.choices?.[0]?.message?.content;
-      if(typeof text!=='string'||!text.trim()) throw Error(name+' no text ('+(data.choices?.[0]?.finish_reason||'unknown')+')');
+      const choice=data.choices?.[0];
+      let text=choice?.message?.content;
       const rec={match,role,model,provider:name,input:data.usage?.prompt_tokens,output:data.usage?.completion_tokens,cost:0};
+      if(choice?.finish_reason==='length' && match!=='probe'){
+        rec.truncated=true;
+        text=role==='draw'?'{}':'PASS';
+      }
+      if(typeof text!=='string'||!text.trim()) throw Error(model+' no text ('+(choice?.finish_reason||'unknown')+')');
       log(rec);
       return {text:text.trim(),rec};
     }

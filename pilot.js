@@ -14,7 +14,7 @@ async function main(){
     checkpoint(state){
       fs.writeFileSync(dir+'/pilot.replay.json',JSON.stringify(state));
       const solved=state.players.filter(p=>p.solvedAt!==null).length;
-      console.log('Game second '+state.duration+', solved '+solved+'/7, requests '+state.calls.length+', elapsed '+Math.round((Date.now()-start)/1000)+'s');
+      console.log('Game second '+state.duration+', solved '+solved+'/7, capped '+state.calls.filter(c=>c.truncated).length+', requests '+state.calls.length+', elapsed '+Math.round((Date.now()-start)/1000)+'s');
     }
   });
   report(dir,[r]);

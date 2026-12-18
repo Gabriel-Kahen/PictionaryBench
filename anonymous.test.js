@@ -85,3 +85,15 @@ test('one mocked anonymous word makes eight replays without credentials or OpenR
   assert.equal(run().status,0);
   assert.equal(fs.readFileSync(path.join(out,'usage.jsonl'),'utf8').trim().split('\n').length,64);
 });
+
+test('truncated model outputs use the slot, never partial guesses or commands',async t=>{
+  t.mock.method(global,'fetch',async()=>Response.json({
+    choices:[{message:{content:null},finish_reason:'length'}],usage:{completion_tokens:1024}
+  }));
+  const ask=anonymous({reserve:async()=>{}});
+  const answer=await ask(models[0],'guess','guess',null,'pilot');
+  assert.equal(answer.text,'PASS');
+  assert.equal(answer.rec.truncated,true);
+  assert.equal((await ask(models[0],'draw','draw',null,'pilot')).text,'{}');
+  await assert.rejects(ask(models[0],'guess','guess',null,'probe'),/length/);
+});
