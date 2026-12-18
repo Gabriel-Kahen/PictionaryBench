@@ -7,11 +7,13 @@ function chunk(name, bytes) {
   return Buffer.concat([u32(bytes.length), data, u32(crc32(data))]);
 }
 function png(pixels) {
-  const rows = Buffer.alloc(512*2049);
-  for (let y=0;y<512;y++) rows.set(pixels.subarray(y*2048,(y+1)*2048),y*2049+1);
+  const size=Math.sqrt(pixels.length/4),stride=size*4;
+  if(![224,512].includes(size)) throw Error('Unexpected frame dimensions');
+  const rows = Buffer.alloc(size*(stride+1));
+  for (let y=0;y<size;y++) rows.set(pixels.subarray(y*stride,(y+1)*stride),y*(stride+1)+1);
   return Buffer.concat([
     Buffer.from('89504e470d0a1a0a','hex'),
-    chunk('IHDR',Buffer.concat([u32(512),u32(512),Buffer.from([8,6,0,0,0])])),
+    chunk('IHDR',Buffer.concat([u32(size),u32(size),Buffer.from([8,6,0,0,0])])),
     chunk('IDAT',deflateSync(rows)),chunk('IEND',Buffer.alloc(0))
   ]);
 }
@@ -30,9 +32,13 @@ async function catalog(ids) {
 }
 const sleep = ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function openRouter(key, ledger, budget, log) {
+  const urls=new WeakMap();
   return async function ask(model,role,prompt,pixels,match) {
     const content=[{type:'text',text:prompt}];
-    if(pixels) content.push({type:'image_url',image_url:{url:'data:image/png;base64,'+png(pixels).toString('base64')}});
+    if(pixels){
+      if(!urls.has(pixels)) urls.set(pixels,'data:image/png;base64,'+png(pixels).toString('base64'));
+      content.push({type:'image_url',image_url:{url:urls.get(pixels)}});
+    }
     const body=JSON.stringify({model,messages:[{role:'user',content}],stream:false,
       max_tokens:role==='draw'?2400:128,reasoning:{enabled:false}});
     for(let retry=0; ;retry++){

@@ -13,7 +13,10 @@ function schedule(models,words,mode){
   for(const [w,word] of words.entries()) for(const [d,drawer] of models.entries()){
     const id='w'+String(w+1).padStart(3,'0')+'-d'+(d+1);
     const games=models.flatMap((guesser,g)=>g===d?[]:[{id:id+'-g'+(g+1),drawer,guesser,word}]);
-    if(mode==='shared') groups.push({id,games});
+    if(mode==='party'){
+      const guessers=games.map(g=>g.guesser);
+      groups.push({id,games:[{id,drawer,guessers,word}]});
+    }else if(mode==='shared') groups.push({id,games});
     else groups.push(...games.map(game=>({id:game.id,games:[game]})));
   }
   return groups;
@@ -38,7 +41,7 @@ async function draw(ask,game,time,events,guesses,shared,calls,decisions){
   let problem='';
   for(let attempt=0;attempt<2;attempt++){
     const {text,rec}=await ask(game.drawer,'draw',drawPrompt(game.word[0],time,events,guesses,shared)+problem,frames,game.id);
-    calls.push(rec);
+    calls.push({...rec,time});
     try{
       const {action,commands}=JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/gi,''));
       if(!['append','replace'].includes(action) || (!time&&!commands?.length)) throw Error('Expected action and commands');
@@ -98,13 +101,15 @@ async function sharedDrawing(group,ask){
   return {events,calls,decisions,costShare:calls.reduce((s,c)=>s+c.cost,0)/group.games.length};
 }
 function standings(results){
+  const participants=g=>g.players?g.players.map(p=>p.model):[g.guesser];
   const games=results.filter(g=>['solved','timeout'].includes(g.status));
   const avg=rows=>rows.length?rows.reduce((s,g)=>s+g.score,0)/rows.length:null;
   const round=n=>n===null?null:Math.round(n*100)/100;
-  return [...new Set(results.flatMap(g=>[g.drawer,g.guesser]))].map(model=>{
-    const d=games.filter(g=>g.drawer===model),g=games.filter(g=>g.guesser===model);
+  const guesses=games.flatMap(g=>g.players||[{model:g.guesser,score:g.score}]);
+  return [...new Set(results.flatMap(g=>[g.drawer,...participants(g)]))].map(model=>{
+    const d=games.filter(g=>g.drawer===model),g=guesses.filter(g=>g.model===model);
     const a=avg(d),b=avg(g);
     return {model,drawing:round(a),guessing:round(b),overall:a===null||b===null?null:round(a+b?2*a*b/(a+b):0),drawn:d.length,guessed:g.length};
   }).sort((a,b)=>(b.overall??-1)-(a.overall??-1));
 }
-module.exports={play,sharedDrawing,schedule,standings,correct,limit,update};
+module.exports={play,sharedDrawing,schedule,standings,correct,limit,update,draw,guessPrompt,normalize};

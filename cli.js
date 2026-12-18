@@ -3,6 +3,7 @@
 const fs=require('node:fs'), path=require('node:path');
 const {parseArgs}=require('node:util');
 const {schedule,play,sharedDrawing,standings}=require('./game');
+const {playParty}=require('./party');
 const {compare}=require('./estimate');
 const {catalog,openRouter}=require('./router');
 const read=file=>fs.readFileSync(file,'utf8');
@@ -31,18 +32,18 @@ function integer(v,max){
 }
 async function main(){
   const {values:o,positionals:[cmd]}=parseArgs({allowPositionals:true,options:{
-    ...Object.fromEntries(['words','bank','models','mode','out','interval','budget','jobs'].map(k=>[k,{type:'string'}])),
+    ...Object.fromEntries(['words','bank','models','mode','out','interval','budget','jobs','size'].map(k=>[k,{type:'string'}])),
     live:{type:'boolean'}
   }});
   if(!['run','estimate','demo','report'].includes(cmd)){
-    console.log('node cli.js demo | estimate [--live] | run --budget USD | report --out DIRECTORY\nOptions: --mode interactive|shared --words 1 --interval 2 --jobs 1 --out DIR --models FILE --bank FILE');
+    console.log('node cli.js demo | estimate [--live] | run --budget USD | report --out DIRECTORY\nOptions: --mode party|interactive|shared --size 224|512 --words 1 --interval 2 --jobs 1 --out DIR --models FILE --bank FILE');
     return;
   }
   const folder=o.out??('runs/'+(cmd==='demo'?'demo':'bench'));
   const file=name=>path.join(folder,name);
   if(cmd==='report') return report(folder,existing(folder));
   if(cmd==='demo'){
-    const results=await require('./demo')();
+    const results=await require('./party-demo')();
     fs.mkdirSync(folder,{recursive:true});
     if(fs.existsSync(file('run.json'))) throw Error('Use a separate demo folder');
     for(const r of results) save(file(r.id+'.replay.json'),r);
@@ -53,15 +54,17 @@ async function main(){
   const bank=json(o.bank??local('words.json'));
   const words=bank.slice(0,integer(o.words??1,bank.length));
   if(!words.length||words.some(row=>!Array.isArray(row)||row.length<2||row.some(v=>typeof v!=='string'||!v.trim()))) throw Error('Invalid word bank');
-  const interval=integer(o.interval??2,60),mode=o.mode??'interactive',jobs=integer(o.jobs??1,32);
-  if(60%interval||!['interactive','shared'].includes(mode)) throw Error('Interval must divide 60. Mode must be interactive or shared.');
-  if(cmd==='estimate') return compare(o.live?await catalog(models):prices,words.length,interval);
+  const interval=integer(o.interval??2,60),mode=o.mode??'party',jobs=integer(o.jobs??1,32);
+  const size=Number(o.size??(mode==='party'?224:512));
+  if(![224,512].includes(size)||(mode!=='party'&&size!==512)) throw Error('Choose 224 or 512. Only party mode accepts 224.');
+  if(60%interval||!['party','interactive','shared'].includes(mode)) throw Error('Interval must divide 60. Choose party, interactive or shared.');
+  if(cmd==='estimate') return compare(o.live?await catalog(models):prices,words.length,interval,size);
   const budget=Number(o.budget);
   if(!Number.isFinite(budget)||budget<=0) throw Error('Set --budget to a positive USD stopping threshold');
   if(!process.env.OPENROUTER_API_KEY) throw Error('Set OPENROUTER_API_KEY in your environment.');
   const rates=await catalog(models);
-  compare(rates,words.length,interval);
-  const config={version:1,models,words,interval,mode};
+  compare(rates,words.length,interval,size);
+  const config=mode==='party'?{version:2,models,words,interval,mode,size}:{version:1,models,words,interval,mode};
   fs.mkdirSync(folder,{recursive:true});
   if(fs.existsSync(file('run.json'))){
     if(JSON.stringify(config)!==JSON.stringify(json(file('run.json')))) throw Error('Different run settings. Choose a new --out.');
@@ -95,7 +98,8 @@ async function main(){
             catch(e){ledger.stop=e.message;return;}
           }
         }
-        const r=await play(game,ask,{interval,shared,checkpoint:state=>save(dest,state)});
+        const match=mode==='party'?playParty:play;
+        const r=await match(game,ask,{interval,size,shared,checkpoint:state=>save(dest,state)});
         console.log(r.id,r.status,r.score,'spent $'+ledger.spent.toFixed(4));
         if(r.status==='error') {ledger.stop=r.error;return;}
       }

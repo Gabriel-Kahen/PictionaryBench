@@ -7,7 +7,7 @@
 <title>PictionaryBench · Replay viewer</title>
 <style>
 *{box-sizing:border-box}
-:root{--ink:#1a2926;--muted:#60706b;--border:#d8ddd7;--accent:#b5f06d;--green:#167050;--paper:#f5f6f2;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;--edge:clamp(14px,3vw,40px);--stage:clamp(370px,calc(100svh - 254px),554px)}
+:root{--ink:#1a2926;--muted:#60706b;--border:#d8ddd7;--accent:#b5f06d;--green:#167050;--paper:#f5f6f2;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;--edge:clamp(14px,3vw,40px);--stage:clamp(406px,calc(100svh - 254px),554px)}
 body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
 button,select{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 button, .row{display:flex;align-items:center;gap:10px}
@@ -17,7 +17,7 @@ button:disabled{opacity:.35;cursor:default}
 :focus-visible,.picker:focus-within{outline:3px solid #42a77e;outline-offset:2px}
 svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
 .spread{justify-content:space-between}
-.wrap{width:min(calc(100% - 2 * var(--edge)),1080px);margin:auto}
+.wrap{width:min(calc(100% - 2 * var(--edge)),1140px);margin:auto}
 header{background:var(--ink);color:white}
 header .wrap{height:68px;gap:14px}
 header button{border:1px solid #ffffff55;font-size:14px;font-weight:500;padding:8px 14px}
@@ -36,10 +36,12 @@ header button:hover:enabled{background:#ffffff22}
 .name{font-size:17px;letter-spacing:-.35px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 label,.label{font-size:12px;color:var(--muted);font-weight:550}
 .tag{display:inline-block;background:#e5eae3;color:#485951;font-size:12px;padding:4px 9px;border-radius:5px;font-weight:600}
-#demo{margin-left:auto;color:#535e39;background:#e7edcd;white-space:nowrap}
-main{display:grid;grid-template-columns:minmax(0,1fr) 32%;box-shadow:0 3px 8px #14281806;border-radius:16px;border:1px solid var(--border);overflow:hidden;background:white}
+#demo{color:#535e39;background:#e7edcd;white-space:nowrap}
+main{display:grid;grid-template-columns:minmax(0,1fr) 39%;box-shadow:0 3px 8px #14281806;border-radius:16px;border:1px solid var(--border);overflow:hidden;background:white}
 #stage{height:var(--stage);background-color:#ecf0e9;background-image:radial-gradient(#c7cec5 .9px,transparent 1px);background-size:16px 16px;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:20px;position:relative}
-canvas{display:block;width:min(100%,calc(var(--stage) - 40px));height:auto;box-shadow:0 2px 8px #23332c13,0 0 0 1px #1a2b2114;background:white;border-radius:3px}
+#paper{width:min(100%,calc(var(--stage) - 40px));position:relative}
+#cursor{position:absolute;pointer-events:none;transform:translate(-50%,-50%);border-radius:50%;width:13px;height:13px;border:2px solid white;box-shadow:0 0 0 1px #182b2550,0 2px 5px #152b2540}
+canvas{display:block;width:100%;height:auto;box-shadow:0 2px 8px #23332c13,0 0 0 1px #1a2b2114;background:white;border-radius:3px}
 #tool{position:absolute;left:12px;top:12px;background:#1a2926ed;color:white;box-shadow:0 2px 4px #11202012;gap:6px;border-radius:7px;font-size:12px;font-weight:500;padding:6px 10px;text-transform:capitalize}
 #tool svg{width:14px;height:14px;color:var(--accent)}
 .player{background:var(--ink);color:white;height:78px;padding:0 20px;gap:12px}
@@ -56,33 +58,51 @@ canvas{display:block;width:min(100%,calc(var(--stage) - 40px));height:auto;box-s
 #scrub::-webkit-slider-thumb{appearance:none;margin-top:-4px;background:var(--accent);border-radius:50%;height:13px;width:13px}
 #scrub::-moz-range-thumb{border:0;background:var(--accent);border-radius:50%;height:13px;width:13px}
 aside{display:flex;flex-direction:column;min-height:0;height:calc(var(--stage) + 78px);border-left:1px solid var(--border)}
-section{padding:20px 23px}
-section+section{border-top:1px solid var(--border)}
-#answer{font-size:clamp(24px,2.3vw,31px);font-weight:670;letter-spacing:-.9px;line-height:1.15;margin-top:10px;overflow-wrap:anywhere;max-height:95px;overflow:auto}
-#toggle{color:var(--muted);font-size:13px;gap:5px;padding:4px 7px;margin-right:-7px}
+#target{margin-left:auto;min-width:100px;flex-shrink:0;max-width:40%;text-align:right}
+#answer{font-size:17px;font-weight:660;letter-spacing:-.45px}
+#toggle{font-size:13px;gap:7px;padding:1px 5px;max-width:100%;height:27px;margin-left:auto}
 #toggle svg{width:16px;height:16px}
-#category{font-size:13px;color:var(--muted);margin-top:6px;text-transform:capitalize}
-.feed{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:10px}
-h2{font-size:16px;letter-spacing:-.3px;margin:0}
-#log{overflow:auto;margin:10px -10px 0;scrollbar-width:thin}
-#log button{width:100%;text-align:left;justify-content:flex-start;padding:11px 10px;gap:16px;overflow-wrap:anywhere}
-#log button time{font:13px var(--mono);color:var(--muted)}
-#log button:last-child{font-weight:600;background:var(--paper)}
-#log button:last-child.correct{color:var(--green);background:#e3f7e6}
-#log button:hover{background:#e4ede6!important}
-#log button:focus-visible{outline-offset:-3px}
-#log button svg{margin-left:auto}
-#empty{color:var(--muted);font-size:14px;margin-top:12px}
-.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.value{font-size:20px;letter-spacing:-.4px;font-weight:640;margin-top:4px;font-variant-numeric:tabular-nums}
+#category{text-transform:capitalize}
+.ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.panel{height:56px;flex:none;padding:0 18px;border-bottom:1px solid var(--border)}
+.panel h2{font-size:16px;letter-spacing:-.5px;margin:0}
+#history{font-size:13px;color:var(--muted);gap:5px;margin-right:-7px}
+#history svg{width:16px;height:16px}
+#count{font-variant-numeric:tabular-nums}
+#rows{flex:1;display:flex;flex-direction:column;min-height:0;overflow:auto;padding:4px 9px;gap:2px;scrollbar-width:thin}
+.entry{display:flex;flex:1 0 43px;text-align:left;justify-content:start;gap:11px;padding:0 10px;min-height:43px;max-height:84px;width:100%;font-size:14px}
+.entry:focus-visible{outline-offset:-2px}
+.entry svg{width:14px;color:var(--muted)}
+.avatar{font:600 12px var(--mono);display:grid;place-items:center;border-radius:50%;width:31px;height:31px;flex:none;color:#26372f}
+.words{display:flex;flex-direction:column;flex:1;min-width:0;gap:1px}
+.model{color:var(--muted);font-size:12px;line-height:16px;font-weight:530}
+.guess{font-weight:640;font-size:15px;line-height:19px;letter-spacing:-.23px}
+.guess.idle{font-weight:400;color:#79857f;font-size:14px}
+.solved{background:#e9f6e9;color:#166344}
+.solved .avatar{background:#19744d!important;color:white;font-size:16px}
+.solved .model,.solved svg{color:#407458}
+.solved:hover:enabled{background:#d9f0dc}
+.points{font-size:13px;font-weight:640;font-variant-numeric:tabular-nums;white-space:nowrap}
+.metrics{height:78px;flex:none;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;padding:0 20px;gap:8px;background:#fafbf8}
+.value{font-size:19px;letter-spacing:-.4px;font-weight:650;margin-top:1px;font-variant-numeric:tabular-nums}
+dialog{background:white;color:var(--ink);padding:0;border:none;border-radius:16px;box-shadow:0 8px 40px #17282040;width:min(480px,94vw);max-height:85svh}
+dialog::backdrop{background:#0e1c1980}
+#log{overflow:auto;max-height:60svh;padding:6px 8px}
+#log button{width:100%;justify-content:flex-start;text-align:left;gap:10px;font-size:14px;overflow-wrap:anywhere}
+#log button span{flex:1}
+#log button time{font:12px var(--mono);color:var(--muted)}
+#log button.correct{color:var(--green);font-weight:640;background:#e3f7e6}
+#log button:hover{background:#e4ede6}
+#log .model{display:block}
+#empty{color:var(--muted);font-size:14px;margin:10px 18px 20px}
 footer{font-size:13px;color:var(--muted);padding:14px 0 24px}
 #notice{background:#fff1e2;color:#993e16;border-radius:8px;padding:12px;margin-bottom:15px}
 [hidden]{display:none!important}
 @media(max-width:880px){
 .player{gap:8px;padding:0 12px}
 #stage{padding:12px}
-canvas{width:min(100%,calc(var(--stage) - 24px))}
-section{padding:15px}
+ #paper{width:min(100%,calc(var(--stage) - 24px))}
+.panel,.metrics{padding:0 11px}.entry{padding:0 6px;gap:6px}.avatar{width:24px;height:24px}#rows{padding:4px}
 #tool{left:6px;top:6px}
 }
 @media(max-width:720px){
@@ -97,13 +117,15 @@ header .wrap{height:58px}
 .name{font-size:14px}
 main{display:block}
 aside{border:0;height:auto}
-.feed{max-height:280px}
+#rows{flex:auto;max-height:500px}.entry{min-height:50px}.metrics{height:66px}
+#target{max-width:32%}.picker{flex:1}.arrows button{padding:5px}#answer{font-size:15px}
+#target .label{font-size:11px}.picker .person:nth-of-type(2),.picker>svg:first-of-type{display:none}
 .player{height:64px;gap:6px;padding:0 10px}
 #play{width:34px;height:34px}
 #restart{padding:4px}
 #speed,.time{font-size:11px}
 #speed{padding:6px 1px}
-#answer{margin-top:4px}
+
 }
 </style>
 </head>
@@ -130,17 +152,21 @@ aside{border:0;height:auto}
 <div class="picker row">
 <div class="person"><div class="label">Drawer</div><div class="name" id="drawer"></div></div>
 <svg><use href="#arrow"/></svg>
-<div class="person"><div class="label">Guesser</div><div class="name" id="guesser"></div></div>
+<div class="person"><div class="label">Guessers</div><div class="name" id="guesser"></div></div>
 <svg style="transform:rotate(90deg)"><use href="#chevron"/></svg>
 <select id="picker" aria-label="Choose match"></select>
 </div>
-<span id="demo" class="tag">Demo match</span>
+<span id="demo" class="tag">Scripted demo</span>
+<div id="target">
+<div class="label ell">Target · <span id="category"></span></div>
+<button id="toggle"><span class="ell" id="answer"></span><svg><use href="#eye"/></svg></button>
+</div>
 </div>
 <div id="notice" role="alert" hidden></div>
 <main>
 <div style="min-width:0">
 <div id="stage">
-<canvas width="512" height="512" aria-label="Drawing at the current time"></canvas>
+<div id="paper"><canvas width="512" height="512" aria-label="Drawing at the current time"></canvas><span hidden id="cursor"></span></div>
 <div class="row" id="tool"><svg viewBox="0 0 24 24"><path d="m3 21 5-1L21 7l-4-4L4 16Zm11-15 4 4"/></svg><span></span></div>
 </div>
 <div class="player row">
@@ -153,22 +179,24 @@ aside{border:0;height:auto}
 </div>
 </div>
 <aside>
-<section>
-<div class="row spread"><div class="label">Target word</div><button id="toggle"><svg><use href="#eye"/></svg><span>Hide</span></button></div>
-<div id="answer"></div><div id="category"></div>
-</section>
-<section class="feed">
-<div class="row spread"><h2>Guesses</h2><span class="tag" id="count"></span></div>
-<div id="log"></div><div id="empty">Waiting for the first guess…</div>
-</section>
+<div class="row panel spread">
+<div class="row"><h2>Guesses</h2><span class="tag" id="count"></span></div>
+<button id="history"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6M12 8v5l3 2"/></svg>History</button>
+</div>
+<div id="rows"></div>
 <section class="metrics">
-<div><div class="label">Match score</div><div class="value" id="score"></div></div>
-<div><div class="label">API cost</div><div class="value" id="cost"></div></div>
+<div><div class="label">Drawer score</div><div class="value" id="score"></div></div>
+<div style="text-align:right"><div class="label">API cost</div><div class="value" id="cost"></div></div>
 </section>
 </aside>
 </main>
-<footer class="row spread"><span id="status"></span><span class="hint">Space to play or pause · Click a guess to jump to it</span></footer>
+<footer class="row spread"><span id="status"></span><span class="hint">Space to play or pause · Select a player for guess history</span></footer>
 </div>
+<dialog id="details" aria-labelledby="who">
+<div class="row spread panel"><h2 id="who" class="ell"></h2><button id="close" aria-label="Close history"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+<div id="log"></div>
+<div id="empty">No guesses yet.</div>
+</dialog>
 <script>
 /*ENGINE*/
 </script>
@@ -178,18 +206,26 @@ const bundled = /*DATA*/;
 const $ = id => document.getElementById(id)
 const ctx = document.querySelector('canvas').getContext('2d')
 const clock = t => String(Math.floor(t / 60)).padStart(2,'0') + ':' + String(Math.floor(t % 60)).padStart(2,'0')
-let matches, match, index, time, lastFrame, animation = 0, hidden = false
+let matches, match, index, time, lastFrame, animation = 0, override = null
 const text = (id,value) => { $(id).textContent = value }
 const numeric = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi
 const short = x => typeof x==='string' && x.length<=512
+function roster(m) {
+  if (m.version===2) return m.players
+  return [{model:m.guesser,guesses:m.guesses,score:m.score,solvedAt:m.guesses.find(g=>g.correct)?.time??null}]
+}
 function valid(m) {
-  if (!m || m.version!==1 || !numeric(m.duration,0,600) || !numeric(m.limit,1,600)
-      || ![m.drawer,m.guesser,m.target,m.category].every(short)
+  if (!m || ![1,2].includes(m.version) || !numeric(m.duration,0,600) || !numeric(m.limit,1,600)
+      || ![m.drawer,m.target,m.category].every(short)
       || !['error','timeout','solved'].includes(m.status)
       || !(m.score==null || numeric(m.score,0,100)) || !(m.cost==null || numeric(m.cost,0,1e6))
-      || !Array.isArray(m.guesses) || m.guesses.length>600
-      || !m.guesses.every(g=>g && numeric(g.time,0,m.duration) && short(g.text) && typeof g.correct==='boolean')
       || !Array.isArray(m.events) || m.events.length>6000) return false
+  const list=m.version===2?m.players:[{model:m.guesser,guesses:m.guesses}]
+  if (!Array.isArray(list) || list.length<1 || list.length>128 || !list.every(p=>
+      p && short(p.model) && (p.score==null || numeric(p.score,0,100))
+      && (p.solvedAt==null || numeric(p.solvedAt,0,m.duration))
+      && Array.isArray(p.guesses) && p.guesses.length<=600
+      && p.guesses.every(g=>g && numeric(g.time,0,m.duration) && short(g.text) && typeof g.correct==='boolean'))) return false
   let distance=0, end=0
   for (const e of m.events) {
     if (!e || !numeric(e.start,end,600) || !numeric(e.end,e.start,600) ||
@@ -208,44 +244,109 @@ function valid(m) {
   }
   return true
 }
-function answer() {
-  text('answer',hidden?'••••••':match.target)
-  $('toggle').lastElementChild.textContent=hidden?'Reveal':'Hide'
-  $('toggle').setAttribute('aria-pressed',String(hidden))
+let players, rows, lastStamp, lastPaint, lastDone
+const colors=['#fee1bb','#dcd8fc','#cce9fa','#ffdad5','#faecad','#e6deca','#c2f0e3']
+const shown=()=>override??(time>=match.duration)
+const points=v=>String(Number((v??0).toFixed(2)))
+function setupRow(player,i) {
+  const el=document.createElement('button')
+  el.className='entry'
+  el.innerHTML='<span class="avatar"></span><span class="words"><span class="model ell"></span><span class="guess ell"></span></span><span class="points"></span><svg><use href="#chevron"/></svg>'
+  const avatar=el.querySelector('.avatar'), model=el.querySelector('.model')
+  avatar.style.background=colors[i%colors.length]
+  model.textContent=player.model
+  el.onclick=()=>showHistory(player)
+  $('rows').append(el)
+  return {el,avatar,guess:el.querySelector('.guess'),points:el.querySelector('.points')}
+}
+function showHistory(only) {
+  pause()
+  text('who',only?only.model:'All guesses')
+  const log=$('log')
+  log.replaceChildren()
+  const entries=(only?[only]:players).flatMap(p=>p.guesses.filter(g=>g.time<=time).map(g=>({g,p})))
+  entries.sort((a,b)=>b.g.time-a.g.time)
+  $('empty').hidden=entries.length>0
+  for (const {g,p} of entries) {
+    const button=document.createElement('button')
+    const stamp=document.createElement('time')
+    const msg=document.createElement('span')
+    const model=document.createElement('small')
+    model.className='model'
+    model.textContent=p.model
+    if (!only) msg.append(model)
+    msg.append(g.correct&&!shown()?'Correct guess':g.text||'—')
+    stamp.textContent=clock(g.time)
+    button.append(stamp,msg)
+    button.title='Jump to '+clock(g.time)
+    button.onclick=()=>{$('details').close();seek(g.time)}
+    if (g.correct) button.className='correct'
+    log.append(button)
+  }
+  $('details').showModal()
+  log.scrollTop=0
+}
+$('history').onclick=()=>showHistory()
+$('close').onclick=()=>$('details').close()
+function scoreboard() {
+  const done=time>=match.duration, reveal=shown()
+  const current=players.map(p=>p.guesses.findLast(g=>g.time<=time))
+  const stamp=[done,reveal,...current.map(g=>g?.time)].join('/')
+  if (stamp===lastStamp) return
+  lastStamp=stamp
+  text('answer',reveal?match.target:'Reveal')
+  $('answer').title=reveal?match.target:''
+  $('toggle').setAttribute('aria-label',reveal?'Hide target word':'Reveal target word')
+  $('toggle').setAttribute('aria-pressed',String(reveal))
+  let solved=0, sum=0
+  players.forEach((p,i)=>{
+    const row=rows[i], g=current[i]
+    const hit=p.solvedAt!=null && p.solvedAt<=time
+    const idle=!g || g.pass
+    row.el.className=hit?'entry solved':'entry'
+    row.avatar.textContent=hit?'✓':String(i+1).padStart(2,'0')
+    row.guess.className='guess ell'+(!hit&&idle?' idle':'')
+    row.guess.textContent=hit?'Solved at '+clock(p.solvedAt):!g?'Waiting…':g.pass?'Pass':g.text
+    row.el.title=p.model+' · '+row.guess.textContent+' · View guesses'
+    row.points.textContent=hit?points(p.score)+' pts':done?'0 pts':''
+    if (hit) { solved++; sum+=p.score??0 }
+  })
+  text('count',solved+' / '+players.length+' solved')
+  text('score',match.status==='error'&&done?'—':points(done?match.score:sum/players.length)+' / 100')
+  text('cost',!done||match.cost==null?'—':'$'+match.cost.toFixed(4))
+  const outcome={solved:'Solved',timeout:'Time expired',error:'Match error'}
+  text('status',(match.demo?'Scripted demo':'Recorded match')+' · '+(done?outcome[match.status]:match.limit+'s limit'))
+}
+function paint() {
+  const latest=match.events.findLast(e=>e.start<=time)
+  const active=latest && latest.end>time
+  const moving=active && latest.tool!=='fill'
+  // During idle time and pending flood fills the last rendered image is unchanged.
+  const stamp=moving?time:active?-latest.end:latest?.end??0
+  if (stamp===lastPaint) return
+  lastPaint=stamp
+  ctx.putImageData(new ImageData(Ink.render(match.events,time),512,512),0,0)
+  $('tool').hidden=!active
+  if (active) $('tool').lastElementChild.textContent=latest.tool
+  const cursor=$('cursor')
+  const point=moving && Ink.truncate([latest],time)[0]?.points.at(-1)
+  cursor.hidden=!point
+  if (point) {
+    cursor.style.left=point[0]/5.12+'%'
+    cursor.style.top=point[1]/5.12+'%'
+    cursor.style.background=latest.color
+  }
 }
 function seek(seconds) {
   time=Math.max(0,Math.min(match.duration,seconds))
+  const done=time>=match.duration
+  if (done!==lastDone) override=null
+  lastDone=done
   $('scrub').value=time
   $('scrub').style.setProperty('--pos', (match.duration ? 100*time/match.duration : 0)+'%')
   text('now',clock(time))
-  ctx.putImageData(new ImageData(Ink.render(match.events,time),512,512),0,0)
-  const active=match.events.find(e=>e.start<=time && e.end>time)
-  $('tool').hidden=!active
-  if (active) $('tool').lastElementChild.textContent=active.tool
-  const log=$('log')
-  const visible=match.guesses.filter(g=>g.time<=time)
-  $('empty').hidden=!!visible.length
-  text('count',visible.length)
-  if (log.children.length!==visible.length) {
-    log.replaceChildren()
-    for (const g of visible) {
-      const button=document.createElement('button')
-      const stamp=document.createElement('time')
-      stamp.textContent=clock(g.time)
-      button.append(stamp,g.text||'—')
-      button.onclick=()=>{pause();seek(g.time)}
-      if (g.correct) {
-        button.className='correct'
-        button.insertAdjacentHTML('beforeend','<svg aria-label="Correct"><use href="#tick"/></svg>')
-      }
-      log.append(button)
-    }
-    log.scrollTop=log.scrollHeight
-  }
-  const done=time>=match.duration
-  text('score',done && match.score!=null ? Number(match.score.toFixed(2))+' / 100':'—')
-  const outcome={solved:'Solved',timeout:'Time expired',error:'Match error'}
-  text('status',(match.demo?'Scripted demo':'Recorded match')+' · '+(done?outcome[match.status]:match.limit+'s limit'))
+  paint()
+  scoreboard()
 }
 function frame(now) {
   const dt=Math.max(0,now-lastFrame)
@@ -270,7 +371,7 @@ function toggle() {
   playing(true)
   animation=requestAnimationFrame(frame)
 }
-function choose(i,preview=false) {
+function choose(i) {
   pause()
   match=matches[i]
   index=i
@@ -279,21 +380,24 @@ function choose(i,preview=false) {
   text('index',(i+1)+' / '+matches.length)
   $('picker').selectedIndex=i
   text('drawer',match.drawer)
-  text('guesser',match.guesser)
+  players=roster(match)
+  $('rows').replaceChildren()
+  $('rows').scrollTop=0
+  rows=players.map(setupRow)
+  lastStamp=lastPaint=lastDone=override=null
+  text('guesser',players.length===1?players[0].model:players.length+' models')
   $('demo').hidden=!match.demo
   $('log').replaceChildren()
   $('scrub').max=match.duration
   text('total',clock(match.duration))
   text('category',match.category)
-  answer()
-  text('cost',match.cost==null?'—':'$'+match.cost.toFixed(4))
-  seek(preview&&!hidden ? match.duration*.6 : 0)
+  seek(0)
 }
 function load(data) {
   document.querySelectorAll('main,.toolbar,footer').forEach(el=>el.hidden=false)
   matches=data
-  $('picker').replaceChildren(...matches.map((m,i)=>new Option((i+1)+'. '+m.drawer+' → '+m.guesser,String(i))))
-  choose(0,true)
+  $('picker').replaceChildren(...matches.map((m,i)=>new Option((i+1)+'. '+m.drawer+' → '+(m.version===2?m.players.length+' guessers':m.guesser),String(i))))
+  choose(0)
 }
 $('load').onclick=()=>{pause();$('files').click()}
 $('files').onchange=async()=>{
@@ -314,7 +418,7 @@ $('files').onchange=async()=>{
   text('notice','Skipped '+(files.length-data.length)+' invalid or oversized file(s). Open individual match JSON files, up to 4 MB each and 64 MB total.')
   if (data.length) load(data)
 }
-$('toggle').onclick=()=>{hidden=!hidden;answer()}
+$('toggle').onclick=()=>{override=!shown();scoreboard()}
 $('picker').onchange=()=>choose($('picker').selectedIndex)
 $('prev').onclick=()=>choose(index-1)
 $('next').onclick=()=>choose(index+1)
@@ -322,12 +426,15 @@ $('play').onclick=toggle
 $('restart').onclick=()=>{pause();seek(0);toggle()}
 $('scrub').oninput=()=>{pause();seek(Number($('scrub').value))}
 document.addEventListener('keydown',event=>{
-  if (matches && event.code==='Space' && !event.target.matches('select,input,button')) {
+  if (matches && !$('details').open && event.code==='Space' && !event.target.matches('select,input,button')) {
     event.preventDefault()
     if (!event.repeat) toggle()
   }
 })
-if (bundled.length) load(bundled)
+if (bundled.length) {
+  load(bundled)
+  if (match.demo && match.duration) toggle()
+}
 else {
   document.querySelector('main').hidden=true
   document.querySelector('.toolbar').hidden=true
